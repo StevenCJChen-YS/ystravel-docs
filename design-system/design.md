@@ -866,8 +866,10 @@ oklch 值取自 `node_modules/tailwindcss/theme.css`（規格值，不是 app �
 列表頁固定長這樣：
 
 ```
-PageHeader → TableCard → DataToolbar → 深色表頭 UTable → TablePaginationFooter
+PageHeader → TableCard → （合計 TableSummary）→ DataToolbar → 深色表頭 UTable → TablePaginationFooter
 ```
+
+有合計的頁才有 `TableSummary`，**位置固定在工具列上面**（見 §5.3.1）。
 
 回饋走 toast；危險／切換類動作走 `useConfirm`。
 
@@ -1047,6 +1049,20 @@ SurfaceCard（桌機＝視窗高，頁面不捲）
 > 2026-07-25 改成按功能分組後才現形，一口氣冒出一批。Review 時「這顆鈕放哪個 slot」
 > 現在是有標準答案的（§13-33）。
 
+**工具列要緊貼表格，兩者中間不放別的東西**（Steven 2026-12-11）。
+匯出、調整順序、欄位顯示是**對表格做事**的鈕，中間隔了一塊，就看不出它們管的是哪一塊。
+報價單與消費的合計原本夾在中間，Steven 看手機時指出來：欄位顯示那顆鈕離表格很遠。
+
+- **整張表的合計放 `TableCard` 的 `#summary`**（元件用 `TableSummary`），位置在工具列上面、底下一條線。
+  不要為了讓某一顆鈕貼近表格而把它從工具列單獨拆出來——同一排的鈕會散成兩排。
+- 合計那條線上下各 16，沿用卡片識別區的 `py-4`＋`border-b`（§5.2.2）；
+  §13-49 的 20 管的是**沒有線**的區塊。
+- **兩個例外，都是操作之後才出現的**：客戶清單勾選後的批次操作列（`BulkActionBar`）、
+  分機表選定公司後的公司資訊（`#beforeTable`）。平常沒有東西的位置，不會讓工具列長期離表格很遠。
+
+**「欄位顯示」的圖示是 `columns-3`，不是 `list-filter`**（2026-12-11）：後者是篩選的圖示，
+同一排就有一顆篩選鈕，會被當成同一種東西。
+
 **適用範圍＝走 `DataToolbar` 的表格工具列。**
 
 - **日曆導覽列不套**：月份 prev/next/今天 是**導覽**不是篩選，業界慣例（Google Calendar）
@@ -1146,6 +1162,8 @@ SurfaceCard（桌機＝視窗高，頁面不捲）
 - **外觀一律抽 `vite.config` 的 `table` theme**（深色表頭、列高、內距），不逐頁寫 `:ui`。
 - **欄寬＝auto 佈局＋百分比 th**（名稱/說明欄不設寬、拿剩餘），**勿加 `table-fixed`**——會鎖死 100%，多開欄位互相硬擠疊字。配 `TableCard` 的 `overflow-x-auto` 自然橫向捲動。
 - **RWD 藏欄走 `useResponsiveColumns`**，別逐欄寫死 `hidden md:table-cell`；搭 `ColumnVisibilityMenu` 可手動加回，同一份 `columnVisibility` 綁 UTable。
+- **名稱底下那行小字用 `CellMetaLine`**，每一項放一個元素進去，**不要自己寫「・」**（2026-12-11）：
+  寫在文字裡的話，窄螢幕放不下換行時「・」會跑到下一行的最前面，前一項沒有值時也一樣。
 - Nuxt UI 的 `UTable` **沒有內建 density prop**，要舒適/精簡切換得自綁兩組 padding。
 - 可排序的表頭**一律走 `useTableSort` composable ＋ `sortableHeader()` helper**（見 §5.4.1），不各頁自刻 sortKey/accessors；底層按鈕＝`TableSortButton`（button theme 的全域 `font-normal` 會蓋掉 th 字重，helper 內已補回）。
 
@@ -1462,12 +1480,16 @@ SurfaceCard（桌機＝視窗高，頁面不捲）
 |---|---|
 | 頁面主要動作 | `color="primary" variant="solid"` |
 | 次要動作 | `color="neutral" variant="outline"` |
-| 工具列／utility | `color="neutral" variant="ghost"` |
+| 表格工具列的鈕（篩選、匯出、調整順序、欄位顯示） | `color="neutral" variant="outline"` |
+| utility（列內操作、排序表頭、收合鈕） | `color="neutral" variant="ghost"` |
 | 需要灰色填滿感 | `color="neutral" variant="soft"` |
 | 有風險但非破壞性 | `color="warning" variant="soft"` |
 | 破壞性 | `color="error" variant="soft"` 或 `outline` |
 
 > ⚠️ `neutral + solid` 會近黑，**不要拿來當一般灰按鈕**。
+
+> 📌 「表格工具列的鈕」2026-12-11 從 ghost 那一列拆出來：全站的篩選、匯出、調整順序本來就都是 outline，
+> 只有欄位顯示是 ghost，同一排看起來少一個框。這裡改成跟畫面一致，不是新規定。
 
 **⚠️ 明文例外：對話框裡的主要動作用 `solid`，即使它是破壞性的**（2026-08-19 Steven 看畫面拍板）。
 上表那一列管的是**頁面／列上的**破壞性鈕（它旁邊有一堆別的東西，soft 才不會搶）；
@@ -2536,6 +2558,8 @@ iOS 點按鈕甚至不保證給 focus，所以連「focus 也會開」都救不�
     跟「您」那條一樣，**寫規格時就要套**——PRD／SD 裡寫了「還沒」，實作多半照抄
 62. **員工看得到的字用講話的詞**（見 §10.2.3）——沒有→尚未、會→將、到→至、這段→此、搬→轉至……
     ⚠️ 不是機械替換，換完唸一遍；⚠️ 一個視窗裡同一個字別重複太多次（動作名留著、描述結果的動詞換掉）
+63. **工具列與表格中間夾了別的東西**（見 §5.3.1）——合計要放 `TableCard` 的 `#summary`。
+    ⚠️ 也擋**把單一顆鈕拆出工具列去貼表格**
 
 ### 13-1 明文例外：登入／忘記密碼／重設密碼三頁的 `!important`
 
